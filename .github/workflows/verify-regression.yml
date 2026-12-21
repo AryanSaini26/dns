@@ -1,0 +1,43 @@
+name: Verify regression
+on:
+  push:
+    branches: [verify-expire-metric-windows-on-access]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Reproduce on upstream
+        run: |
+          git restore --source=f0a2d71e6c5d60bf037b082aaa202ba568e2ff1d -- dnsrocks/dnsmetrics/swindow.go
+          if go test -C dnsrocks -timeout=5s -run '^TestSlideWindowExpiry$' ./dnsmetrics > /tmp/before.log 2>&1; then exit 1; fi
+          tail -60 /tmp/before.log
+          grep -F -- 'TestSlideWindowExpiry' /tmp/before.log
+          git restore --source=HEAD -- dnsrocks/dnsmetrics/swindow.go
+      - name: Test the fix
+        run: |
+          go test -C dnsrocks -timeout=5s -run '^TestSlideWindowExpiry$' ./dnsmetrics
+      - name: Run project tests
+        run: |
+          cd dnsrocks
+          go test -race -count=100 -run '^TestSlideWindowExpiry$' ./dnsmetrics
+          go test ./dnsmetrics/...
+          go test -race ./dnsmetrics/...
+          go vet ./dnsmetrics/...
+          test -z "$(gofmt -l dnsmetrics/swindow.go dnsmetrics/swindow_test.go)"
+          go test -bench=BenchmarkSlidingWindowAdd -run '^$' ./dnsmetrics
+          sudo apt-get update -qq
+          sudo apt-get install -y librocksdb-dev
+          CGO_LDFLAGS_ALLOW='.*' CGO_CFLAGS_ALLOW='.*' go test ./...
+          CGO_LDFLAGS_ALLOW='.*' CGO_CFLAGS_ALLOW='.*' go test -race ./...
+
