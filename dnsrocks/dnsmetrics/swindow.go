@@ -27,10 +27,10 @@ import (
 
 // slidingWindow defines a sliding window for use to count averages over time.
 type slidingWindow struct {
-	mutex          sync.RWMutex
-	lastRefresh    time.Time
-	stats          []*welford.Stats
-	pointer        int
+	mutex       sync.RWMutex
+	lastRefresh time.Time
+	stats       []*welford.Stats
+	pointer     int
 }
 
 type swindowStats struct {
@@ -84,7 +84,7 @@ func (sw *slidingWindow) Add(v int64) {
 	}
 }
 
-// Samples returns current samples from the sliding window
+// Stats returns current samples from the sliding window
 func (sw *slidingWindow) Stats() swindowStats {
 	sw.mutex.Lock()
 	defer sw.mutex.Unlock()
