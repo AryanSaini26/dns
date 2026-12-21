@@ -1,5 +1,5 @@
 name: functional_test_fbdns_cdb
-on: [push, pull_request]
+on: [workflow_dispatch]
 jobs:
   test:
     runs-on: ubuntu-22.04

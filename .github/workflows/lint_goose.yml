@@ -1,5 +1,5 @@
 name: lint_goose
-on: [push, pull_request]
+on: [workflow_dispatch]
 jobs:
   lint:
     runs-on: ubuntu-22.04

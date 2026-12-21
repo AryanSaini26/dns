@@ -1,0 +1,34 @@
+name: Goose reporter regression
+on: [push]
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 1.27.x
+          cache: false
+      - name: Report before the HTTP server starts on main
+        run: |
+          git checkout f0a2d71e6c5d60bf037b082aaa202ba568e2ff1d -- goose/report/prometheus.go
+          cd goose
+          if go test -run '^TestReportMetrics$' ./report >/tmp/out 2>&1; then exit 1; fi
+          tail -28 /tmp/out
+          grep -F 'nil pointer dereference' /tmp/out
+      - name: Check concurrent initialization and run all Goose packages
+        if: always()
+        run: |
+          git checkout HEAD -- goose/report/prometheus.go
+          gofmt -d goose/report/prometheus.go goose/report/prometheus_test.go
+          cd goose
+          go test -race -count=50 -run '^(TestConcurrentFirstReport|TestReportMetrics)$' ./report
+          go test -count=1 ./...
+          go test -race -count=1 ./...
+          go vet ./...
+          test -z "$(gofmt -l report/prometheus{,_test}.go)"
