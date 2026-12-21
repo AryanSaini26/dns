@@ -340,7 +340,7 @@ func (h *FBDNSDB) ServeDNSWithRCODE(ctx context.Context, w dns.ResponseWriter, r
 	)
 	h.stats.IncrementCounter("DNS_queries")
 
-	reader, err := h.AcquireReader()
+	reader, cache, err := h.acquireReaderAndCache()
 	if err != nil {
 		h.stats.IncrementCounter("DNS_db.read_error")
 		// We cannot acquire a reader, most likely because the DB couldn't be loaded.
@@ -412,14 +412,14 @@ func (h *FBDNSDB) ServeDNSWithRCODE(ctx context.Context, w dns.ResponseWriter, r
 		}
 	}
 
-	if h.cacheConfig.Enabled {
+	if cache != nil {
 		cacheKey = fmt.Sprintf("%d:%d:%d:%s", loc.LocID, state.QType(), state.QClass(), state.Name())
-		if v, ok := h.lru.Get(cacheKey); ok {
+		if v, ok := cache.Get(cacheKey); ok {
 			t := v.(cacheEntry).expiration
 			if t < time.Now().Unix() {
 				// evict answer
 				h.stats.IncrementCounter("DNS_cache.expired")
-				h.lru.Remove(cacheKey)
+				cache.Remove(cacheKey)
 			} else {
 				h.stats.IncrementCounter("DNS_cache.hit")
 				resp := v.(cacheEntry).response.Copy()
@@ -584,16 +584,16 @@ func (h *FBDNSDB) ServeDNSWithRCODE(ctx context.Context, w dns.ResponseWriter, r
 	weighted = db.AdditionalSectionForRecords(reader, a, loc.LocID, state.QClass(), a.Answer) || weighted
 	weighted = db.AdditionalSectionForRecords(reader, a, loc.LocID, state.QClass(), a.Ns) || weighted
 
-	if h.cacheConfig.Enabled {
+	if cache != nil {
 		// Cache answer before we add ECS/options
 		var timeout int64
 		if !weighted {
 			// FIXME: we can leave this in cache until it get flushed (via DB reload)
 			timeout = time.Now().Unix() + 1000
-			h.lru.Add(cacheKey, cacheEntry{expiration: timeout, response: a.Copy()})
+			cache.Add(cacheKey, cacheEntry{expiration: timeout, response: a.Copy()})
 		} else if h.cacheConfig.WRSTimeout > 0 {
 			timeout = time.Now().Unix() + h.cacheConfig.WRSTimeout
-			h.lru.Add(cacheKey, cacheEntry{expiration: timeout, response: a.Copy()})
+			cache.Add(cacheKey, cacheEntry{expiration: timeout, response: a.Copy()})
 		}
 	}
 

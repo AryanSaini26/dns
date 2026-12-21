@@ -1,0 +1,44 @@
+name: Regression and full suite
+on: [push]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CGO_LDFLAGS_ALLOW: .*
+      CGO_CFLAGS_ALLOW: .*
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 1.27.x
+          cache: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y librocksdb-dev libsnappy-dev libgflags-dev liblz4-dev libzstd-dev libbz2-dev
+      - name: Baseline
+        run: |
+          git checkout f0a2d71e6c5d60bf037b082aaa202ba568e2ff1d -- dnsrocks/dnsserver/db.go dnsrocks/dnsserver/handler.go
+          cd dnsrocks
+          if go test -run '^TestCacheMissAcrossReload$' ./dnsserver >/tmp/base 2>&1; then exit 1; fi
+          tail -40 /tmp/base
+          grep 'pre-reload reader populated' /tmp/base
+      - name: Regression and full DNS server suite
+        if: always()
+        run: |
+          git checkout HEAD -- dnsrocks/dnsserver/db.go dnsrocks/dnsserver/handler.go
+          cd dnsrocks
+          go test -count=20 -run '^TestCacheMissAcrossReload$' ./dnsserver
+          go test -count=1 ./...
+      - name: Race detection
+        if: always()
+        run: cd dnsrocks && go test -race -count=1 ./...
+      - name: Format and vet
+        if: always()
+        run: |
+          gofmt -d dnsrocks/dnsserver/db.go dnsrocks/dnsserver/handler.go dnsrocks/dnsserver/handler_test.go
+          test -z "$(gofmt -l dnsrocks/dnsserver/db.go dnsrocks/dnsserver/handler.go dnsrocks/dnsserver/handler_test.go)"
+          cd dnsrocks && go vet ./dnsserver
