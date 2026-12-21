@@ -412,7 +412,7 @@ func (h *FBDNSDB) ServeDNSWithRCODE(ctx context.Context, w dns.ResponseWriter, r
 		}
 	}
 
-	if cache != nil {
+	if h.cacheConfig.Enabled {
 		cacheKey = fmt.Sprintf("%d:%d:%d:%s", loc.LocID, state.QType(), state.QClass(), state.Name())
 		if v, ok := cache.Get(cacheKey); ok {
 			t := v.(cacheEntry).expiration
@@ -584,7 +584,7 @@ func (h *FBDNSDB) ServeDNSWithRCODE(ctx context.Context, w dns.ResponseWriter, r
 	weighted = db.AdditionalSectionForRecords(reader, a, loc.LocID, state.QClass(), a.Answer) || weighted
 	weighted = db.AdditionalSectionForRecords(reader, a, loc.LocID, state.QClass(), a.Ns) || weighted
 
-	if cache != nil {
+	if h.cacheConfig.Enabled {
 		// Cache answer before we add ECS/options
 		var timeout int64
 		if !weighted {

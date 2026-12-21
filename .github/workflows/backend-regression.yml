@@ -42,3 +42,11 @@ jobs:
           gofmt -d dnsrocks/dnsserver/db.go dnsrocks/dnsserver/handler.go dnsrocks/dnsserver/handler_test.go
           test -z "$(gofmt -l dnsrocks/dnsserver/db.go dnsrocks/dnsserver/handler.go dnsrocks/dnsserver/handler_test.go)"
           cd dnsrocks && go vet ./dnsserver
+      - name: Goose tests
+        if: always()
+        run: cd goose && go test -race ./...
+      - name: Lint DNS handler
+        if: always()
+        run: |
+          cd dnsrocks
+          go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest run --new-from-rev=f0a2d71e6c5d60bf037b082aaa202ba568e2ff1d ./dnsserver

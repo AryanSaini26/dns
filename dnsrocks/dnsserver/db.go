@@ -436,7 +436,6 @@ func (h *FBDNSDB) Reload(s ReloadSignal) (err error) {
 	// if we didn't timeout and reloading finished without errors
 	h.dnsdb = newDB
 	h.dbConfig.Path = newPath
-
 	h.lru = cache
 
 	if err := h.cleanupSignalFile(s); err != nil {
