@@ -29,7 +29,7 @@ import (
 type slidingWindow struct {
 	mutex       sync.RWMutex
 	lastRefresh time.Time
-	stats       []*welford.Stats
+	stats       []welford.Stats
 	pointer     int
 }
 
@@ -49,10 +49,7 @@ func newSlidingWindow(sampleLifetime time.Duration) (*slidingWindow, error) {
 
 	sw := &slidingWindow{
 		lastRefresh: time.Now(),
-		stats:       make([]*welford.Stats, secs),
-	}
-	for i := range secs {
-		sw.stats[i] = welford.New()
+		stats:       make([]welford.Stats, secs),
 	}
 
 	return sw, nil
@@ -66,11 +63,15 @@ func (sw *slidingWindow) advance() {
 		return
 	}
 	sw.lastRefresh = sw.lastRefresh.Add(elapsed)
-	// After a long idle period a single pass clears every cell.
-	steps := min(int64(elapsed/time.Second), int64(len(sw.stats)))
+	steps := int64(elapsed / time.Second)
+	// Once every cell has expired, the starting position no longer matters.
+	if steps >= int64(len(sw.stats)) {
+		clear(sw.stats)
+		return
+	}
 	for range steps {
 		sw.pointer = (sw.pointer + 1) % len(sw.stats)
-		sw.stats[sw.pointer] = welford.New()
+		sw.stats[sw.pointer].Reset()
 	}
 }
 

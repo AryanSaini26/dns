@@ -61,3 +61,16 @@ func BenchmarkSlidingWindowAdd(b *testing.B) {
 		sw.Add(int64(n))
 	}
 }
+
+// Exercise the first observation after an entire window has expired.
+func BenchmarkSlidingWindowAddAfterIdle(b *testing.B) {
+	sw, err := newSlidingWindow(time.Minute)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		sw.lastRefresh = sw.lastRefresh.Add(-time.Minute)
+		sw.Add(1)
+	}
+}
